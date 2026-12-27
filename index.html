@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#191638">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="https://em-content.zobj.net/source/google/387/castle_1f3f0.png">
+  <link rel="apple-touch-icon" href="https://em-content.zobj.net/source/google/387/castle_1f3f0.png">
+  <title>พิชิตล้านแรก • ภารกิจออมเงิน 8 ปี</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    html { font-size: 17.5px; }
+    * { font-family: 'Prompt', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at 50% 0%, #241b4b 0%, #151432 45%, #0e0e24 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding-bottom: calc(90px + env(safe-area-inset-bottom));
+    }
+
+    .hud-bar {
+      background: linear-gradient(180deg, rgba(25, 22, 56, 0.96) 0%, rgba(18, 17, 44, 0.94) 100%);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(139, 92, 246, 0.25);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+      padding-top: env(safe-area-inset-top);
+    }
+
+    .star {
+      position: absolute;
+      border-radius: 9999px;
+      background: #ffffff;
+      pointer-events: none;
+      animation: twinkle var(--dur, 3s) infinite ease-in-out alternate;
+    }
+    @keyframes twinkle {
+      from { opacity: 0.2; transform: scale(0.8); }
+      to { opacity: 0.9; transform: scale(1.2); }
+    }
+
+    .stage-node {
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .stage-node:hover {
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+    .stage-node:active {
+      transform: translate(-50%, -50%) scale(0.96);
+    }
+
+    .current-glow {
+      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.9), 0 0 28px rgba(250, 204, 21, 0.55), 0 0 50px rgba(139, 92, 246, 0.4);
+      animation: pulseGold 2.2s infinite;
+    }
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.95), 0 0 24px rgba(250, 204, 21, 0.55); }
+      50% { box-shadow: 0 0 0 7px rgba(250, 204, 21, 0.5), 0 0 38px rgba(250, 204, 21, 0.85); }
+    }
+
+    .cleared-glow {
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.85), 0 0 20px rgba(16, 185, 129, 0.4);
+    }
+
+    .boss-glow {
+      box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.85), 0 0 22px rgba(168, 85, 247, 0.45);
+    }
+
+    .start-glow {
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.85), 0 0 22px rgba(14, 165, 233, 0.4);
+    }
+
+    .float-avatar {
+      animation: floatY 2s ease-in-out infinite;
+    }
+    @keyframes floatY {
+      0%, 100% { transform: translate(-50%, 0px); }
+      50% { transform: translate(-50%, -6px); }
+    }
+
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- TOP HUD BAR -->
+  <header class="sticky top-0 z-30 hud-bar">
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 space-y-2">
+      
+      <!-- แถวบน: ยศ/ยอดเงิน + ปุ่มไอคอนมุมบนขวา -->
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="hudRankIcon" class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 border-2 border-amber-200/70 flex items-center justify-center text-2xl shadow-lg shrink-0">
+            🌱
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="hudLevel" class="text-[12px] font-bold px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/40 shrink-0">LV.1</span>
+              <span id="hudRankName" class="text-[14px] font-bold text-amber-300 truncate">นักออมมือใหม่</span>
+            </div>
+            <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+              <span class="text-[20px] sm:text-[24px] font-extrabold text-white tracking-tight leading-none">฿<span id="hudTotal">0.00</span></span>
+              <span class="text-[12px] sm:text-[14px] text-slate-400 font-medium leading-none">/ ฿<span id="hudGoal">1,000,000.00</span></span>
+              <button onclick="openGoalModal()" title="แก้ไขเป้าหมายเงินออม" class="w-6 h-6 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-[12px] flex items-center justify-center transition active:scale-90">
+                ✏️
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ปุ่มไอคอนมุมบนขวา -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openCategoryManagerModal()" title="ตัวเลือกการออม" class="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-purple-500 hover:brightness-110 text-white text-base shadow-lg shadow-purple-900/40 flex items-center justify-center transition active:scale-95">
+            💼
+          </button>
+          <button onclick="openStatsModal()" title="พอร์ต & เส้นชัย" class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-500 hover:brightness-110 text-white text-base shadow-lg shadow-teal-900/40 flex items-center justify-center transition active:scale-95">
+            📊
+          </button>
+          <button onclick="loadData()" title="รีเฟรชข้อมูล" class="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-slate-200 text-base flex items-center justify-center transition active:scale-95">
+            🔄
+          </button>
+        </div>
+      </div>
+
+      <!-- แถบ XP เป้าหมายรวม + ปุ่มซ่อน/แสดงสถิติด้านซ้าย -->
+      <div class="flex items-center gap-2">
+        <button onclick="toggleStatsBar()" id="toggleStatsBtn" title="แสดง/ซ่อนรายละเอียดสถิติ"
+          class="shrink-0 h-6 px-2 rounded-full bg-slate-800/90 hover:bg-slate-700 border border-purple-400/40 text-[11px] font-semibold text-purple-200 flex items-center gap-1 transition active:scale-95">
+          <span id="toggleStatsIcon">▼</span>
+          <span>สถิติ</span>
+        </button>
+
+        <div class="relative flex-1 h-5 bg-[#0b0b1e] rounded-full border border-slate-700/80 overflow-hidden shadow-inner">
+          <div id="hudProgressBar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-amber-300 transition-all duration-700" style="width: 0%"></div>
+          <div class="absolute inset-0 flex items-center justify-between px-3 text-[13px] font-bold">
+            <span id="hudPercent" class="text-white drop-shadow">0.00%</span>
+            <span id="hudStageProgress" class="text-amber-200 drop-shadow">ด่านที่ 1 / 20</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- แถบสถิติย่อย 3 ช่อง -->
+      <div id="hudStatsBar" class="hidden bg-[#0d0d22]/85 border border-slate-700/60 rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[13px] sm:text-xs">
+        <div class="flex items-center gap-1.5">
+          <span>🎯</span>
+          <span class="text-slate-400">เหลืออีก:</span>
+          <span id="hudRemaining" class="font-bold text-amber-300">฿1,000,000.00</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span>📅</span>
+          <span class="text-slate-400">เฉลี่ยให้ทัน <span id="hudTargetYears">8</span> ปี:</span>
+          <span id="hudPace" class="font-bold text-teal-300">฿10,416.67/เดือน</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span>🏁</span>
+          <span class="text-slate-400">คาดการณ์:</span>
+          <span id="hudEta" class="font-bold text-amber-200">~8 ปี</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- GAME MAP AREA -->
+  <main class="relative max-w-3xl mx-auto px-3 pt-4 pb-16">
+    <div id="starsLayer" class="fixed inset-0 pointer-events-none z-0 overflow-hidden"></div>
+
+    <div class="relative z-10 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 mb-4 text-[13px] sm:text-xs text-slate-300">
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>จุดเริ่มต้น</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>พิชิตแล้ว</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>ด่านปัจจุบัน</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>มินิบอส / บอสใหญ่</span>
+    </div>
+
+    <div id="mapCanvas" class="relative z-10 w-full max-w-[560px] mx-auto">
+      <svg id="mapRoadSvg" class="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none"></svg>
+      <div id="mapNodesLayer" class="relative w-full h-full"></div>
+    </div>
+  </main>
+
+  <!-- ปุ่มลอยมุมขวาล่าง -->
+  <button onclick="openCurrentStageQuick()" class="fixed bottom-5 right-5 z-30 px-4 py-3 rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 hover:brightness-110 text-white font-bold text-xs sm:text-sm shadow-2xl shadow-teal-950 border border-teal-300/40 flex items-center gap-2 transition active:scale-95">
+    <span class="text-lg">💰</span>
+    <span>บันทึกเงินออม</span>
+  </button>
+
+  <!-- MODAL 1: บันทึกเงินในด่าน / จุดเริ่มต้น -->
+  <div id="stageModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-[#161633] border border-purple-500/30 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] overflow-y-auto shadow-2xl">
+      
+      <div class="bg-gradient-to-r from-[#282159] via-[#212454] to-[#17324d] border-b border-purple-400/35 px-5 py-4 rounded-t-3xl flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="modalStageIcon" class="w-12 h-12 rounded-2xl bg-[#11112b]/80 border border-purple-400/40 flex items-center justify-center text-3xl shrink-0 shadow-inner">
+            ⛺
+          </div>
+          <div class="min-w-0">
+            <span id="modalStageBadge" class="inline-block text-[12px] font-bold px-2.5 py-0.5 rounded-full bg-teal-500/25 text-teal-200 border border-teal-400/40">ด่านที่ 1</span>
+            <h3 id="modalStageTitle" class="text-lg font-extrabold text-white mt-0.5 truncate drop-shadow">หมู่บ้านเริ่มต้น</h3>
+          </div>
+        </div>
+        <button onclick="closeModal('stageModal')" class="w-8 h-8 rounded-full bg-[#11112b]/70 hover:bg-slate-700 text-slate-200 flex items-center justify-center shrink-0">✕</button>
+      </div>
+
+      <div class="p-5">
+        <div id="modalStageProgressBox" class="bg-[#0e0e24] rounded-2xl p-3.5 mb-4 border border-slate-700/70">
+          <div class="text-xs text-slate-400">ความคืบหน้าด่านนี้</div>
+          <div id="modalStageAmountText" class="text-base font-extrabold text-teal-300 mt-0.5 mb-2">฿0.00 / ฿50,000.00</div>
+          <div class="relative w-full h-5 bg-slate-900 rounded-full border border-slate-700/80 overflow-hidden shadow-inner">
+            <div id="modalStageBar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-amber-300 transition-all duration-500" style="width:0%"></div>
+            <div class="absolute inset-0 flex items-center justify-center text-[12px] font-bold text-white drop-shadow">
+              <span id="modalStagePercentText">0.00%</span>
+            </div>
+          </div>
+        </div>
+
+        <form id="txForm" onsubmit="submitTransaction(event)" class="space-y-3.5">
+          <input type="hidden" id="txStage" value="0">
+          <input type="hidden" id="txId" value="">
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs text-slate-300 font-medium">เลือกช่องทางการออม / ดอกเบี้ย</label>
+              <button type="button" onclick="closeModal('stageModal'); openCategoryManagerModal();" class="text-[13px] text-purple-300 hover:underline">+ จัดการตัวเลือก</button>
+            </div>
+            <div id="txCategoryGrid" class="grid grid-cols-2 gap-2"></div>
+            <input type="hidden" id="txCategoryId" required>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-300 font-medium mb-1">จำนวนเงิน (บาท)</label>
+            <input type="number" id="txAmount" step="0.01" min="0.01" inputmode="decimal" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0e0e24] border border-slate-600 text-white text-lg font-bold focus:outline-none focus:border-teal-400">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs text-slate-300 font-medium mb-1">วันที่</label>
+              <input type="date" id="txDate" required class="w-full px-3 py-2 rounded-xl bg-[#0e0e24] border border-slate-600 text-white text-sm focus:outline-none focus:border-teal-400">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 font-medium mb-1">หมายเหตุ</label>
+              <input type="text" id="txNote" class="w-full px-3 py-2 rounded-xl bg-[#0e0e24] border border-slate-600 text-white text-sm focus:outline-none focus:border-teal-400">
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button type="button" id="txCancelEditBtn" onclick="cancelEditTx()" class="hidden px-4 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-sm transition">
+              ยกเลิก
+            </button>
+            <button type="submit" id="txSubmitBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:brightness-110 text-white font-bold text-sm shadow-lg transition active:scale-95">
+              💾 บันทึกยอดเงินลง Google Sheet
+            </button>
+          </div>
+        </form>
+
+        <div class="mt-5 pt-4 border-t border-slate-700/70">
+          <div class="flex items-center justify-between mb-1">
+            <h4 class="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+              <span>✅</span>
+              <span>รายการที่บันทึกไว้แล้ว</span>
+            </h4>
+            <span id="modalHistoryCount" class="text-[11px] font-semibold text-emerald-300/80">0 รายการ</span>
+          </div>
+          <div id="modalStageHistory" class="divide-y divide-slate-800/70 max-h-48 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: แก้ไขเป้าหมายเงินออม -->
+  <div id="goalModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-[#1a1a3d] border border-amber-400/40 w-full max-w-sm rounded-3xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">🎯 แก้ไขเป้าหมายการออม</h3>
+        <button onclick="closeModal('goalModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300">✕</button>
+      </div>
+      <form onsubmit="submitGoalSettings(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">เป้าหมายเงินออมทั้งหมด (บาท)</label>
+          <input type="number" id="editGoalAmount" step="0.01" min="1000" required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0e0e24] border border-slate-600 text-amber-300 text-lg font-bold focus:outline-none focus:border-amber-400">
+        </div>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">ระยะเวลาเป้าหมาย (ปี)</label>
+          <input type="number" id="editTargetYears" step="1" min="1" max="50" required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0e0e24] border border-slate-600 text-white text-base font-bold focus:outline-none focus:border-teal-400">
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-sm shadow-lg">
+          💾 บันทึกเป้าหมายใหม่
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: จัดการตัวเลือกการออม -->
+  <div id="categoryManagerModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-[#161633] border border-purple-500/30 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[88vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-base font-bold text-white">💼 จัดการตัวเลือกการออม</h3>
+          <p class="text-[13px] text-slate-400">เพิ่ม แก้ไข หรือลบช่องทางการออมและดอกเบี้ย</p>
+        </div>
+        <button onclick="closeModal('categoryManagerModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300">✕</button>
+      </div>
+
+      <button onclick="openCategoryForm()" class="w-full mb-3 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-500 text-white text-xs font-bold shadow">
+        + เพิ่มตัวเลือกการออมใหม่
+      </button>
+
+      <div id="categoryManageList" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: ฟอร์มเพิ่ม/แก้ไขตัวเลือก -->
+  <div id="catFormModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-[#1a1a3d] border border-purple-400/40 w-full max-w-sm rounded-3xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="catModalTitle" class="text-base font-bold text-white">เพิ่มตัวเลือกการออม</h3>
+        <button onclick="closeModal('catFormModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300">✕</button>
+      </div>
+      <form onsubmit="submitCategory(event)" class="space-y-3">
+        <input type="hidden" id="catId">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">ชื่อตัวเลือก</label>
+          <input type="text" id="catName" required
+            class="w-full px-3 py-2.5 rounded-xl bg-[#0e0e24] border border-slate-600 text-white text-sm">
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">ไอคอน</label>
+            <input type="text" id="catIcon" value="💰" maxlength="4"
+              class="w-full px-3 py-2 rounded-xl bg-[#0e0e24] border border-slate-600 text-white text-center text-lg">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">ผลตอบแทน %</label>
+            <input type="number" id="catRate" step="0.01" min="0" value="0"
+              class="w-full px-3 py-2 rounded-xl bg-[#0e0e24] border border-slate-600 text-white text-sm">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">สีประจำ</label>
+            <input type="color" id="catColor" value="#0b999e"
+              class="w-full h-10 p-1 rounded-xl bg-[#0e0e24] border border-slate-600 cursor-pointer">
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-sm mt-2">
+          บันทึกตัวเลือก
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: พอร์ต & จำลองเส้นชัย -->
+  <div id="statsModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-[#161633] border border-teal-500/30 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">📊 พอร์ตการออม & คำนวณเส้นชัย</h3>
+        <button onclick="closeModal('statsModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300">✕</button>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-semibold text-teal-300 mb-2">สัดส่วนเงินออมแต่ละช่องทาง</h4>
+        <div id="portfolioList" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-[#0e0e24] rounded-2xl p-4 border border-slate-700/70 space-y-3">
+        <h4 class="text-xs font-semibold text-amber-300">🚀 จำลองเส้นชัย ฿<span id="simGoalLabel">1,000,000.00</span></h4>
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">ออมเพิ่มต่อเดือน</span>
+            <span class="font-bold text-teal-300" id="simMonthlyLabel">฿10,000.00/เดือน</span>
+          </div>
+          <input type="range" id="simMonthly" min="1000" max="50000" step="500" value="10000" oninput="updateSimulator()" class="w-full accent-teal-400">
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">ผลตอบแทนเฉลี่ยต่อปี (ทบต้น)</span>
+            <span class="font-bold text-amber-300" id="simRateLabel">4.50%/ปี</span>
+          </div>
+          <input type="range" id="simRate" min="0" max="12" step="0.25" value="4.5" oninput="updateSimulator()" class="w-full accent-amber-400">
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <div class="bg-[#161633] rounded-xl p-3 border border-slate-700">
+            <div class="text-[13px] text-slate-400">เก็บเงินต้นอย่างเดียว</div>
+            <div class="text-base font-bold text-white mt-0.5" id="simNoInterest">-</div>
+            <div class="text-[13px] text-slate-400" id="simNoInterestStatus"></div>
+          </div>
+          <div class="bg-teal-950/50 rounded-xl p-3 border border-teal-500/40">
+            <div class="text-[13px] text-teal-300">รวมดอกเบี้ย/ปันผลทบต้น</div>
+            <div class="text-base font-bold text-emerald-300 mt-0.5" id="simWithInterest">-</div>
+            <div class="text-[13px] text-teal-200" id="simWithInterestStatus"></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-semibold text-slate-300 mb-2">📜 ประวัติการบันทึกล่าสุด</h4>
+        <div id="recentHistory" class="space-y-2 max-h-56 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOADING OVERLAY -->
+  <div id="loadingOverlay" class="fixed inset-0 z-[70] hidden items-center justify-center bg-[#0b0b1e]/80 backdrop-blur-sm">
+    <div class="bg-[#1a1a3d] border border-teal-400/40 rounded-2xl px-6 py-4 flex flex-col items-center gap-2.5 shadow-2xl">
+      <div class="w-8 h-8 border-4 border-teal-400 border-t-transparent rounded-full animate-spin"></div>
+      <span id="loadingText" class="text-xs text-teal-200">กำลังเชื่อมต่อ Google Sheet...</span>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-[80] hidden px-4 py-2 rounded-full text-white text-xs font-semibold shadow-2xl"></div>
+
+  <script>
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbxQ_RosqPtSBUXn1iPDxGzrFBlAlcA1XXU2vpLDsm2eT_rNueYZJKXbodG13Ehoo_6Y/exec';
+
+    let appData = { settings: { GoalAmount: 1000000, TargetYears: 8, StageCount: 20 }, categories: [], transactions: [] };
+    let previousClearedStages = -1;
+
+    const STAGE_INFO = [
+      { name: 'หมู่บ้านเริ่มต้น', icon: '⛺' },
+      { name: 'ป่าแห่งความมุ่งมั่น', icon: '🌲' },
+      { name: 'ลำธารแห่งวินัย', icon: '🌊' },
+      { name: 'สะพานข้ามหนี้', icon: '🌉' },
+      { name: 'ป้อมปราการ 250K', icon: '🏰' },
+      { name: 'ทุ่งดอกเบี้ยทบต้น', icon: '🌾' },
+      { name: 'หุบเขาปันผล', icon: '⛰️' },
+      { name: 'เมืองท่าการลงทุน', icon: '⛵' },
+      { name: 'หอคอยแห่งความอดทน', icon: '🗼' },
+      { name: 'ปราสาทครึ่งทาง 500K', icon: '🏯' },
+      { name: 'ทะเลสาบสภาพคล่อง', icon: '🏞️' },
+      { name: 'เทือกเขาเงินเย็น', icon: '🏔️' },
+      { name: 'วิหารแห่งอิสรภาพ', icon: '🏛️' },
+      { name: 'ดินแดนไร้กังวล', icon: '🌌' },
+      { name: 'ป้อมมังกรทอง 750K', icon: '🐉' },
+      { name: 'เส้นทางสู่มหาเศรษฐี', icon: '🛤️' },
+      { name: 'ประตูสู่มงกุฎ', icon: '⛩️' },
+      { name: 'หุบเขาโค้งสุดท้าย', icon: '🌋' },
+      { name: 'กำแพงด่านสุดท้าย', icon: '🛡️' },
+      { name: 'ปราสาทล้านแรก!', icon: '👑' }
+    ];
+
+    const RANKS = [
+      { min: 0, icon: '🌱', name: 'นักออมมือใหม่' },
+      { min: 100000, icon: '⚔️', name: 'อัศวินเงินออม' },
+      { min: 250000, icon: '🏹', name: 'ผู้พิชิตด่านแรก' },
+      { min: 500000, icon: '🧙‍♂️', name: 'จอมเวทครึ่งล้าน' },
+      { min: 750000, icon: '🦅', name: 'แม่ทัพโค้งสุดท้าย' },
+      { min: 1000000, icon: '👑', name: 'ราชันย์ล้านแรก' }
+    ];
+
+    function toggleStatsBar() {
+      const bar = document.getElementById('hudStatsBar');
+      const icon = document.getElementById('toggleStatsIcon');
+      const isHidden = bar.classList.toggle('hidden');
+      icon.textContent = isHidden ? '▼' : '▲';
+    }
+
+    async function apiGet() {
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        return new Promise((resolve, reject) => {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(reject)
+            .getAppData();
+        });
+      }
+      if (!GAS_URL || GAS_URL.includes('วาง_DEPLOYMENT_ID_ที่นี่')) {
+        throw new Error('กรุณานำ URL ของ Apps Script มาใส่ที่ตัวแปร GAS_URL ก่อนครับ');
+      }
+      const res = await fetch(GAS_URL + '?api=1&t=' + Date.now(), { method: 'GET', redirect: 'follow' });
+      const json = await res.json();
+      if (json.status !== 'ok') throw new Error(json.message || 'โหลดข้อมูลไม่สำเร็จ');
+      return json.data;
+    }
+
+    async function apiPost(action, payload) {
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        return new Promise((resolve, reject) => {
+          const runner = google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(reject);
+
+          if (action === 'addTransaction') runner.addTransaction(payload);
+          else if (action === 'updateTransaction') runner.updateTransaction(payload);
+          else if (action === 'deleteTransaction') runner.deleteTransaction(payload.id);
+          else if (action === 'saveCategory') runner.saveCategory(payload);
+          else if (action === 'deleteCategory') runner.deleteCategory(payload.id);
+          else if (action === 'updateSettings') runner.updateSettings(payload);
+          else reject(new Error('ไม่พบคำสั่ง: ' + action));
+        });
+      }
+      if (!GAS_URL || GAS_URL.includes('วาง_DEPLOYMENT_ID_ที่นี่')) {
+        throw new Error('กรุณานำ URL ของ Apps Script มาใส่ที่ตัวแปร GAS_URL ก่อนครับ');
+      }
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: action, payload: payload })
+      });
+      const json = await res.json();
+      if (json.status !== 'ok') throw new Error(json.message || 'บันทึกข้อมูลไม่สำเร็จ');
+      return json.data;
+    }
+
+    function fmt(num) {
+      return (Number(num) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtThaiDate(isoStr) {
+      if (!isoStr) return '-';
+      const p = String(isoStr).split('-');
+      if (p.length !== 3) return isoStr;
+      const m = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      return `${parseInt(p[2], 10)} ${m[parseInt(p[1], 10) - 1] || ''} ${parseInt(p[0], 10) + 543}`;
+    }
+
+    function createStars() {
+      const layer = document.getElementById('starsLayer');
+      let html = '';
+      for (let i = 0; i < 65; i++) {
+        const size = (Math.random() * 2.2 + 1).toFixed(1);
+        const top = (Math.random() * 100).toFixed(2);
+        const left = (Math.random() * 100).toFixed(2);
+        const dur = (Math.random() * 3 + 2).toFixed(1);
+        html += `<div class="star" style="width:${size}px;height:${size}px;top:${top}%;left:${left}%;--dur:${dur}s"></div>`;
+      }
+      layer.innerHTML = html;
+    }
+
+    function showLoading(text = 'กำลังบันทึกข้อมูล...') {
+      document.getElementById('loadingText').textContent = text;
+      const el = document.getElementById('loadingOverlay');
+      el.classList.remove('hidden'); el.classList.add('flex');
+    }
+
+    function hideLoading() {
+      const el = document.getElementById('loadingOverlay');
+      el.classList.add('hidden'); el.classList.remove('flex');
+    }
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed top-24 left-1/2 -translate-x-1/2 z-[80] px-4 py-2 rounded-full text-white text-xs font-semibold shadow-2xl text-center max-w-[90vw] ${isError ? 'bg-rose-600' : 'bg-emerald-600'}`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), isError ? 4000 : 2600);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden'); el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden'); el.classList.remove('flex');
+    }
+
+    function getTotalSaved() {
+      return Math.round(appData.transactions.reduce((s, tx) => s + (Number(tx.amount) || 0), 0) * 100) / 100;
+    }
+
+    async function loadData() {
+      showLoading('กำลังโหลดข้อมูลภารกิจ...');
+      try {
+        appData = await apiGet();
+        renderAll();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function openGoalModal() {
+      document.getElementById('editGoalAmount').value = appData.settings.GoalAmount || 1000000;
+      document.getElementById('editTargetYears').value = appData.settings.TargetYears || 8;
+      openModal('goalModal');
+    }
+
+    async function submitGoalSettings(e) {
+      e.preventDefault();
+      const newGoal = parseFloat(document.getElementById('editGoalAmount').value);
+      const newYears = parseInt(document.getElementById('editTargetYears').value, 10);
+      if (isNaN(newGoal) || newGoal <= 0) return;
+
+      showLoading('กำลังอัปเดตเป้าหมาย...');
+      try {
+        appData = await apiPost('updateSettings', { GoalAmount: newGoal, TargetYears: newYears });
+        renderAll();
+        closeModal('goalModal');
+        showToast(`อัปเดตเป้าหมายเป็น ฿${fmt(newGoal)} เรียบร้อย!`);
+      } catch (err) {
+        showToast('อัปเดตไม่สำเร็จ: ' + err.message, true);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function renderAll() {
+      const goal = appData.settings.GoalAmount || 1000000;
+      const targetYears = appData.settings.TargetYears || 8;
+      const stageCount = appData.settings.StageCount || 20;
+      const stageStep = goal / stageCount;
+      const total = getTotalSaved();
+      const pct = Math.min(100, (total / goal) * 100);
+      const remaining = Math.max(0, goal - total);
+      const monthsTotal = targetYears * 12;
+
+      const clearedCount = Math.floor(total / stageStep);
+      const currentStageNum = Math.min(stageCount, clearedCount + 1);
+
+      if (previousClearedStages >= 0 && clearedCount > previousClearedStages) {
+        confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+        showToast(`🎉 ยินดีด้วย! คุณพิชิตด่านที่ ${Math.min(stageCount, clearedCount)} สำเร็จ!`);
+      }
+      previousClearedStages = clearedCount;
+
+      const rank = [...RANKS].reverse().find(r => total >= r.min) || RANKS[0];
+      document.getElementById('hudRankIcon').textContent = rank.icon;
+      document.getElementById('hudRankName').textContent = rank.name;
+      document.getElementById('hudLevel').textContent = `LV.${currentStageNum}`;
+      document.getElementById('hudTotal').textContent = fmt(total);
+      document.getElementById('hudGoal').textContent = fmt(goal);
+      document.getElementById('simGoalLabel').textContent = fmt(goal);
+      document.getElementById('hudTargetYears').textContent = targetYears;
+      document.getElementById('hudPercent').textContent = `${pct.toFixed(2)}%`;
+      document.getElementById('hudProgressBar').style.width = `${pct}%`;
+      document.getElementById('hudStageProgress').textContent = `ด่านที่ ${currentStageNum} / ${stageCount}`;
+      document.getElementById('hudRemaining').textContent = remaining > 0 ? `฿${fmt(remaining)}` : 'สำเร็จแล้ว!';
+      document.getElementById('hudPace').textContent = remaining > 0 ? `฿${fmt(remaining / monthsTotal)}/เดือน` : '฿0.00/เดือน';
+
+      const estMonths = remaining > 0 ? Math.ceil(remaining / 10000) : 0;
+      document.getElementById('hudEta').textContent = remaining > 0 ? `~${formatMonths(estMonths)}` : '🏆 ถึงเส้นชัย!';
+
+      renderWindingMap(stageCount, stageStep, total, currentStageNum);
+      renderPortfolioAndHistory(total);
+      renderCategoryManager();
+      updateSimulator();
+    }
+
+    function renderWindingMap(stageCount, stageStep, total, currentStageNum) {
+      const totalNodes = stageCount + 1;
+      const spacingY = 235;
+      const topOffset = 110;
+      const totalHeight = topOffset + (totalNodes - 1) * spacingY + 145;
+
+      const canvas = document.getElementById('mapCanvas');
+      canvas.style.height = totalHeight + 'px';
+
+      const xPattern = [50, 28, 50, 72];
+      const points = [];
+      for (let i = 0; i < totalNodes; i++) {
+        const xPct = (i === 0) ? 50 : xPattern[i % 4];
+        const yPx = topOffset + i * spacingY;
+        points.push({ idx: i, xPct, yPx });
+      }
+
+      const svg = document.getElementById('mapRoadSvg');
+      svg.setAttribute('viewBox', `0 0 1000 ${totalHeight}`);
+      let svgHtml = '';
+      for (let i = 0; i < points.length - 1; i++) {
+        const p1 = points[i];
+        const p2 = points[i + 1];
+        const x1 = p1.xPct * 10;
+        const y1 = p1.yPx;
+        const x2 = p2.xPct * 10;
+        const y2 = p2.yPx;
+        const midY = (y1 + y2) / 2;
+        const d = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+
+        const isPathActive = (i < currentStageNum);
+        const dashColor = isPathActive ? '#facc15' : '#786c45';
+        const roadColor = isPathActive ? '#2c3163' : '#1e2246';
+
+        svgHtml += `
+          <path d="${d}" fill="none" stroke="${roadColor}" stroke-width="26" stroke-linecap="round" />
+          <path d="${d}" fill="none" stroke="${dashColor}" stroke-width="4.5" stroke-dasharray="14 14" stroke-linecap="round" opacity="${isPathActive ? 0.95 : 0.6}" />
+        `;
+      }
+      svg.innerHTML = svgHtml;
+
+      const startTotal = appData.transactions.filter(t => t.stage === 0).reduce((s, t) => s + t.amount, 0);
+      let nodesHtml = '';
+
+      points.forEach(pt => {
+        const i = pt.idx;
+
+        if (i === 0) {
+          nodesHtml += `
+            <div onclick="openStageModal(0)" style="left:${pt.xPct}%; top:${pt.yPx}px;"
+              class="stage-node absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer z-20">
+              <div class="w-20 h-20 rounded-full bg-gradient-to-br from-sky-500/80 to-indigo-700/90 start-glow flex flex-col items-center justify-center relative">
+                <span class="text-3xl drop-shadow">🏕️</span>
+                <span class="absolute -bottom-2 px-2.5 py-0.5 rounded-full bg-[#12122e] border border-sky-400/70 text-[12px] font-bold text-sky-300 shadow">START</span>
+              </div>
+              <div class="mt-3.5 w-48 sm:w-52 bg-[#18183a]/95 border border-sky-400/50 rounded-2xl px-3 py-2 text-center shadow-xl">
+                <div class="text-xs font-bold text-white">จุดเริ่มต้น (เงินตั้งต้น)</div>
+                <div class="text-xs font-extrabold text-sky-300 mt-0.5">฿${fmt(startTotal)}</div>
+                <div class="text-[12px] text-slate-400 mt-0.5">แตะเพื่อใส่ยอดที่มีอยู่แล้ว</div>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        const minAmt = (i - 1) * stageStep;
+        const maxAmt = i * stageStep;
+        const inStage = Math.max(0, Math.min(stageStep, total - minAmt));
+        const stagePct = (inStage / stageStep) * 100;
+        const isCleared = inStage >= stageStep;
+        const isCurrent = (i === currentStageNum && total < (stageCount * stageStep));
+        const isBoss = (i % 5 === 0);
+        const info = STAGE_INFO[i - 1] || { name: `ด่านที่ ${i}`, icon: '📍' };
+
+        let circleBg = 'bg-[#222442]/90 border-2 border-slate-600/70';
+        let glowClass = '';
+        let cardBorder = 'border-slate-700/70';
+        let barGradient = 'from-slate-500 to-slate-400';
+
+        if (isCurrent) {
+          circleBg = 'bg-gradient-to-br from-indigo-500 via-purple-600 to-violet-700';
+          glowClass = 'current-glow';
+          cardBorder = 'border-amber-400/80';
+          barGradient = 'from-amber-400 via-teal-400 to-emerald-400';
+        } else if (isCleared) {
+          circleBg = 'bg-gradient-to-br from-emerald-500 to-teal-700';
+          glowClass = 'cleared-glow';
+          cardBorder = 'border-emerald-400/60';
+          barGradient = 'from-emerald-400 to-teal-300';
+        } else if (isBoss) {
+          circleBg = 'bg-gradient-to-br from-purple-900/90 to-fuchsia-950/90';
+          glowClass = 'boss-glow';
+          cardBorder = 'border-purple-400/60';
+          barGradient = 'from-purple-400 to-pink-400';
+        }
+
+        const avatarHtml = isCurrent ? `
+          <div class="float-avatar absolute -top-16 left-1/2 flex flex-col items-center pointer-events-none z-30">
+            <div class="px-2.5 py-0.5 rounded-full bg-amber-400 text-[#12122e] text-[12px] font-extrabold shadow-lg whitespace-nowrap mb-0.5">
+              คุณอยู่นี่!
+            </div>
+            <span class="text-3xl drop-shadow-[0_4px_6px_rgba(0,0,0,0.6)]">🧙‍♂️</span>
+          </div>
+        ` : '';
+
+        nodesHtml += `
+          <div id="stage-node-${i}" onclick="openStageModal(${i})" style="left:${pt.xPct}%; top:${pt.yPx}px;"
+            class="stage-node absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer z-20">
+            ${avatarHtml}
+            <div class="w-20 h-20 rounded-full ${circleBg} ${glowClass} flex flex-col items-center justify-center relative">
+              <span class="text-3xl drop-shadow ${!isCleared && !isCurrent && !isBoss ? 'opacity-75' : ''}">${isCleared ? '🏆' : info.icon}</span>
+              <span class="absolute -bottom-2 px-2.5 py-0.5 rounded-full bg-[#12122e] border border-slate-600 text-[12px] font-bold ${isCurrent ? 'text-amber-300 border-amber-400' : isCleared ? 'text-emerald-300 border-emerald-400' : 'text-slate-300'} shadow">
+                ด่าน ${i}
+              </span>
+            </div>
+            <div class="mt-3.5 w-48 sm:w-52 bg-[#18183a]/95 border ${cardBorder} rounded-2xl px-3 py-2 text-center shadow-xl">
+              <div class="text-xs font-bold text-white truncate">${info.name}</div>
+              <div class="text-[13px] font-bold text-teal-300 mt-0.5">เป้าสะสม ฿${fmt(maxAmt)}</div>
+              <div class="mt-1.5 pt-1.5 border-t border-slate-700/60">
+                <div class="flex items-center justify-between text-[12px] mb-1">
+                  <span class="font-bold ${isCleared ? 'text-emerald-300' : isCurrent ? 'text-amber-300' : 'text-slate-400'}">฿${fmt(inStage)}</span>
+                  <span class="text-slate-400">/ ฿${fmt(stageStep)}</span>
+                </div>
+                <div class="w-full h-2 bg-[#0b0b1e] rounded-full overflow-hidden">
+                  <div class="h-full rounded-full bg-gradient-to-r ${barGradient} transition-all duration-500" style="width:${stagePct}%"></div>
+                </div>
+                <div class="text-[11px] text-right mt-0.5 font-semibold ${isCleared ? 'text-emerald-400' : 'text-slate-400'}">
+                  ${isCleared ? '✓ ผ่านด่านแล้ว (100%)' : `${stagePct.toFixed(2)}%`}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      document.getElementById('mapNodesLayer').innerHTML = nodesHtml;
+    }
+
+    function openCurrentStageQuick() {
+      const stageStep = (appData.settings.GoalAmount || 1000000) / (appData.settings.StageCount || 20);
+      const curr = Math.min(appData.settings.StageCount || 20, Math.floor(getTotalSaved() / stageStep) + 1);
+      openStageModal(curr);
+    }
+
+    function openStageModal(stageNum) {
+      const goal = appData.settings.GoalAmount || 1000000;
+      const stageStep = goal / (appData.settings.StageCount || 20);
+      const total = getTotalSaved();
+
+      document.getElementById('txStage').value = stageNum;
+      cancelEditTx();
+
+      const progressBox = document.getElementById('modalStageProgressBox');
+      if (stageNum === 0) {
+        document.getElementById('modalStageIcon').textContent = '🏕️';
+        document.getElementById('modalStageBadge').textContent = 'START • จุดเริ่มต้น';
+        document.getElementById('modalStageTitle').textContent = 'บันทึกเงินเก็บตั้งต้น';
+        progressBox.classList.add('hidden');
+      } else {
+        const info = STAGE_INFO[stageNum - 1] || { name: `ด่านที่ ${stageNum}`, icon: '📍' };
+        document.getElementById('modalStageIcon').textContent = info.icon;
+        document.getElementById('modalStageBadge').textContent = `ด่านที่ ${stageNum} • เป้าสะสม ฿${fmt(stageNum * stageStep)}`;
+        document.getElementById('modalStageTitle').textContent = info.name;
+        progressBox.classList.remove('hidden');
+
+        const inStage = Math.max(0, Math.min(stageStep, total - ((stageNum - 1) * stageStep)));
+        const pct = (inStage / stageStep) * 100;
+        document.getElementById('modalStageAmountText').textContent = `฿${fmt(inStage)} / ฿${fmt(stageStep)}`;
+        document.getElementById('modalStagePercentText').textContent = `${pct.toFixed(2)}%`;
+        document.getElementById('modalStageBar').style.width = `${pct}%`;
+      }
+
+      const grid = document.getElementById('txCategoryGrid');
+      grid.innerHTML = appData.categories.map((c, idx) => `
+        <button type="button" onclick="selectTxCategory('${c.id}')" id="cat-btn-${c.id}"
+          class="cat-select-btn flex items-center gap-2 p-2.5 rounded-xl border text-left transition ${idx === 0 ? 'border-teal-400 bg-teal-500/20' : 'border-slate-700 bg-[#0e0e24]'}">
+          <span class="text-xl">${c.icon}</span>
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-white truncate">${c.name}</div>
+            <div class="text-[12px] text-slate-400">${c.rate > 0 ? c.rate + '%/ปี' : 'รับจริง'}</div>
+          </div>
+        </button>
+      `).join('');
+      if (appData.categories.length > 0) selectTxCategory(appData.categories[0].id);
+
+      const stageTxs = appData.transactions.filter(t => t.stage === stageNum).reverse();
+      document.getElementById('modalHistoryCount').textContent = `${stageTxs.length} รายการ`;
+      document.getElementById('modalStageHistory').innerHTML = stageTxs.length === 0
+        ? '<p class="text-xs text-slate-400 text-center py-3">ยังไม่มีรายการที่บันทึกในจุดนี้</p>'
+        : stageTxs.map(tx => `
+            <div class="flex items-center justify-between py-2.5 px-1">
+              <div class="min-w-0 pr-2">
+                <div class="text-xs font-semibold text-white truncate">${tx.categoryName}</div>
+                <div class="text-[11px] text-slate-400 truncate">${fmtThaiDate(tx.date)}${tx.note ? ' • ' + tx.note : ''}</div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-bold text-emerald-300">+฿${fmt(tx.amount)}</span>
+                <button type="button" onclick="editTx('${tx.id}')" title="แก้ไขรายการ" class="text-xs text-amber-300 hover:text-amber-200 px-1">✏️</button>
+                <button type="button" onclick="confirmDeleteTx('${tx.id}', ${stageNum})" title="ลบรายการ" class="text-xs text-slate-400 hover:text-rose-400 px-1">🗑️</button>
+              </div>
+            </div>
+          `).join('');
+
+      openModal('stageModal');
+    }
+
+    function selectTxCategory(catId) {
+      document.getElementById('txCategoryId').value = catId;
+      document.querySelectorAll('.cat-select-btn').forEach(btn => {
+        btn.classList.remove('border-teal-400', 'bg-teal-500/20');
+        btn.classList.add('border-slate-700', 'bg-[#0e0e24]');
+      });
+      const active = document.getElementById('cat-btn-' + catId);
+      if (active) {
+        active.classList.remove('border-slate-700', 'bg-[#0e0e24]');
+        active.classList.add('border-teal-400', 'bg-teal-500/20');
+      }
+    }
+
+    function editTx(txId) {
+      const tx = appData.transactions.find(t => t.id === txId);
+      if (!tx) return;
+      document.getElementById('txId').value = tx.id;
+      document.getElementById('txAmount').value = tx.amount;
+      document.getElementById('txDate').value = tx.date;
+      document.getElementById('txNote').value = tx.note || '';
+      selectTxCategory(tx.categoryId);
+
+      const btn = document.getElementById('txSubmitBtn');
+      btn.textContent = '✏️ บันทึกการแก้ไข';
+      btn.className = 'flex-1 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-white font-bold text-sm shadow-lg transition active:scale-95';
+      document.getElementById('txCancelEditBtn').classList.remove('hidden');
+      document.getElementById('txAmount').focus();
+    }
+
+    function cancelEditTx() {
+      document.getElementById('txId').value = '';
+      document.getElementById('txAmount').value = '';
+      document.getElementById('txNote').value = '';
+      document.getElementById('txDate').value = new Date().toISOString().split('T')[0];
+
+      const btn = document.getElementById('txSubmitBtn');
+      btn.textContent = '💾 บันทึกยอดเงินลง Google Sheet';
+      btn.className = 'flex-1 py-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:brightness-110 text-white font-bold text-sm shadow-lg transition active:scale-95';
+      document.getElementById('txCancelEditBtn').classList.add('hidden');
+    }
+
+    async function submitTransaction(e) {
+      e.preventDefault();
+      const txId = document.getElementById('txId').value;
+      const catId = document.getElementById('txCategoryId').value;
+      const cat = appData.categories.find(c => c.id === catId);
+      const stageNum = Number(document.getElementById('txStage').value);
+      const payload = {
+        id: txId,
+        stage: stageNum,
+        categoryId: catId,
+        categoryName: cat ? cat.name : 'อื่นๆ',
+        amount: parseFloat(document.getElementById('txAmount').value),
+        date: document.getElementById('txDate').value,
+        note: document.getElementById('txNote').value.trim()
+      };
+
+      const isEdit = Boolean(txId);
+      showLoading(isEdit ? 'กำลังบันทึกการแก้ไข...' : 'กำลังบันทึกยอดเงินลง Google Sheet...');
+      try {
+        appData = await apiPost(isEdit ? 'updateTransaction' : 'addTransaction', payload);
+        renderAll();
+        if (isEdit) {
+          openStageModal(stageNum);
+          showToast('แก้ไขรายการเรียบร้อย!');
+        } else {
+          closeModal('stageModal');
+          showToast(`บันทึก +฿${fmt(payload.amount)} สำเร็จ!`);
+        }
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาด: ' + err.message, true);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function confirmDeleteTx(txId, reopenStage = null) {
+      if (!confirm('ต้องการลบรายการนี้ใช่หรือไม่?')) return;
+      showLoading('กำลังลบรายการ...');
+      try {
+        appData = await apiPost('deleteTransaction', { id: txId });
+        renderAll();
+        if (reopenStage !== null) openStageModal(reopenStage);
+        showToast('ลบรายการเรียบร้อย');
+      } catch (err) {
+        showToast('ลบไม่สำเร็จ: ' + err.message, true);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function openCategoryManagerModal() { openModal('categoryManagerModal'); }
+
+    function renderCategoryManager() {
+      document.getElementById('categoryManageList').innerHTML = appData.categories.map(c => `
+        <div class="flex items-center justify-between bg-[#0e0e24] rounded-xl p-3 border border-slate-700/80">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style="background:${c.color}33; border:1px solid ${c.color}">${c.icon}</div>
+            <div>
+              <div class="text-sm font-semibold text-white">${c.name}</div>
+              <div class="text-[13px] text-slate-400">ผลตอบแทนคาดการณ์: ${c.rate}% / ปี</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="openCategoryForm('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-xs text-teal-300 border border-slate-700">แก้ไข</button>
+            <button onclick="confirmDeleteCategory('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-xs text-rose-300">ลบ</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openCategoryForm(catId = '') {
+      const cat = appData.categories.find(c => c.id === catId);
+      document.getElementById('catModalTitle').textContent = cat ? 'แก้ไขตัวเลือกการออม' : 'เพิ่มตัวเลือกการออมใหม่';
+      document.getElementById('catId').value = cat ? cat.id : '';
+      document.getElementById('catName').value = cat ? cat.name : '';
+      document.getElementById('catIcon').value = cat ? cat.icon : '💰';
+      document.getElementById('catRate').value = cat ? cat.rate : 0;
+      document.getElementById('catColor').value = cat ? cat.color : '#0b999e';
+      openModal('catFormModal');
+    }
+
+    async function submitCategory(e) {
+      e.preventDefault();
+      const cat = {
+        id: document.getElementById('catId').value,
+        name: document.getElementById('catName').value.trim(),
+        icon: document.getElementById('catIcon').value.trim() || '💰',
+        rate: parseFloat(document.getElementById('catRate').value) || 0,
+        color: document.getElementById('catColor').value
+      };
+      showLoading('กำลังบันทึกตัวเลือก...');
+      try {
+        appData = await apiPost('saveCategory', cat);
+        renderAll();
+        closeModal('catFormModal');
+        showToast('บันทึกตัวเลือกเรียบร้อย');
+      } catch (err) {
+        showToast('บันทึกไม่สำเร็จ: ' + err.message, true);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function confirmDeleteCategory(catId) {
+      if (!confirm('ต้องการลบตัวเลือกนี้ใช่หรือไม่? (ประวัติเดิมในชีตจะยังคงอยู่)')) return;
+      showLoading('กำลังลบตัวเลือก...');
+      try {
+        appData = await apiPost('deleteCategory', { id: catId });
+        renderAll();
+        showToast('ลบตัวเลือกเรียบร้อย');
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function openStatsModal() { openModal('statsModal'); }
+
+    function renderPortfolioAndHistory(total) {
+      const catTotals = {};
+      appData.categories.forEach(c => catTotals[c.id] = 0);
+      appData.transactions.forEach(t => { catTotals[t.categoryId] = (catTotals[t.categoryId] || 0) + t.amount; });
+
+      document.getElementById('portfolioList').innerHTML = appData.categories.map(c => {
+        const amt = catTotals[c.id] || 0;
+        const share = total > 0 ? (amt / total) * 100 : 0;
+        return `
+          <div class="bg-[#0e0e24] rounded-xl p-3 border border-slate-700/70">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">${c.icon}</span>
+                <div>
+                  <div class="text-xs font-bold text-white">${c.name}</div>
+                  <div class="text-[12px] text-slate-400">ผลตอบแทน ${c.rate}% / ปี</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-xs font-bold text-white">฿${fmt(amt)}</div>
+                <div class="text-[12px] text-teal-300">${share.toFixed(2)}%</div>
+              </div>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full rounded-full" style="width:${share}%; background:${c.color}"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const sortedTx = [...appData.transactions].reverse();
+      document.getElementById('recentHistory').innerHTML = sortedTx.length === 0
+        ? '<p class="text-xs text-slate-400 text-center py-4">ยังไม่มีรายการบันทึก</p>'
+        : sortedTx.slice(0, 30).map(tx => {
+            const cat = appData.categories.find(c => c.id === tx.categoryId) || { icon: '💰' };
+            return `
+              <div class="flex items-center justify-between bg-[#0e0e24] rounded-xl px-3 py-2 border border-slate-700/60">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-base">${cat.icon}</span>
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-white truncate">${tx.categoryName} <span class="text-[12px] text-teal-300">(${tx.stage === 0 ? 'จุดเริ่มต้น' : 'ด่าน ' + tx.stage})</span></div>
+                    <div class="text-[12px] text-slate-400 truncate">${fmtThaiDate(tx.date)}${tx.note ? ' • ' + tx.note : ''}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-xs font-bold text-emerald-300">+฿${fmt(tx.amount)}</span>
+                  <button onclick="confirmDeleteTx('${tx.id}')" class="text-xs text-rose-400">🗑️</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+    }
+
+    function updateSimulator() {
+      const monthly = parseFloat(document.getElementById('simMonthly').value) || 0;
+      const rate = parseFloat(document.getElementById('simRate').value) || 0;
+      document.getElementById('simMonthlyLabel').textContent = `฿${fmt(monthly)}/เดือน`;
+      document.getElementById('simRateLabel').textContent = `${rate.toFixed(2)}%/ปี`;
+
+      const goal = appData.settings.GoalAmount || 1000000;
+      const targetYears = appData.settings.TargetYears || 8;
+      const targetMonths = targetYears * 12;
+      const current = getTotalSaved();
+
+      if (current >= goal) {
+        document.getElementById('simNoInterest').textContent = 'ถึงแล้ว!';
+        document.getElementById('simWithInterest').textContent = 'ถึงแล้ว!';
+        return;
+      }
+
+      const mNoInt = Math.ceil((goal - current) / monthly);
+      document.getElementById('simNoInterest').textContent = formatMonths(mNoInt);
+      document.getElementById('simNoInterestStatus').textContent = mNoInt <= targetMonths ? `✅ ทันเป้า ${targetYears} ปี` : `⚠️ เกินเป้า ${targetYears} ปี`;
+
+      let bal = current, mWithInt = 0;
+      const rMonth = (rate / 100) / 12;
+      while (bal < goal && mWithInt < 600) {
+        bal = bal * (1 + rMonth) + monthly;
+        mWithInt++;
+      }
+      document.getElementById('simWithInterest').textContent = formatMonths(mWithInt);
+      const diff = targetMonths - mWithInt;
+      document.getElementById('simWithInterestStatus').textContent = diff >= 0 ? `🎉 เร็วกว่าเป้า ${formatMonths(diff)}` : `ช้ากว่าเป้า ${formatMonths(-diff)}`;
+    }
+
+    function formatMonths(m) {
+      const y = Math.floor(m / 12);
+      const rem = m % 12;
+      if (y === 0) return `${rem} เดือน`;
+      if (rem === 0) return `${y} ปี`;
+      return `${y} ปี ${rem} เดือน`;
+    }
+
+    // ลงทะเบียน Service Worker สำหรับ PWA
+    if ('serviceWorker' in navigator && typeof google === 'undefined') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    window.onload = function() {
+      createStars();
+      loadData();
+    };
+  </script>
+</body>
+</html>
