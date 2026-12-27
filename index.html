@@ -108,7 +108,7 @@
             <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
               <span class="text-[20px] sm:text-[24px] font-extrabold text-white tracking-tight leading-none">฿<span id="hudTotal">0.00</span></span>
               <span class="text-[12px] sm:text-[14px] text-slate-400 font-medium leading-none">/ ฿<span id="hudGoal">1,000,000.00</span></span>
-              <button onclick="openGoalModal()" title="แก้ไขเป้าหมายเงินออม" class="w-6 h-6 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-[12px] flex items-center justify-center transition active:scale-90">
+              <button onclick="openGoalModal('goal')" title="แก้ไขเป้าหมายเงินออม" class="w-6 h-6 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-[12px] flex items-center justify-center transition active:scale-90">
                 ✏️
               </button>
             </div>
@@ -155,13 +155,17 @@
         </div>
         <div class="flex items-center gap-1.5">
           <span>📅</span>
-          <span class="text-slate-400">เฉลี่ยให้ทัน <span id="hudTargetYears">8</span> ปี:</span>
+          <span class="text-slate-400">เฉลี่ยให้ทัน <span id="hudTargetYears">8</span> ปี</span>
+          <button onclick="openGoalModal('years')" title="แก้ไขจำนวนปีเป้าหมาย" class="w-5 h-5 rounded-md bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-[10px] flex items-center justify-center transition active:scale-90">
+            ✏️
+          </button>
+          <span class="text-slate-400">:</span>
           <span id="hudPace" class="font-bold text-teal-300">฿10,416.67/เดือน</span>
         </div>
         <div class="flex items-center gap-1.5">
-          <span>🏁</span>
-          <span class="text-slate-400">คาดการณ์:</span>
-          <span id="hudEta" class="font-bold text-amber-200">รอข้อมูลออมจริง</span>
+          <span>⏳</span>
+          <span class="text-slate-400">ระยะเวลาที่เหลือ:</span>
+          <span id="hudTimeRemaining" class="font-bold text-amber-200">8 ปี</span>
         </div>
       </div>
     </div>
@@ -273,7 +277,7 @@
     </div>
   </div>
 
-  <!-- MODAL: แก้ไขเป้าหมายเงินออม -->
+  <!-- MODAL: แก้ไขเป้าหมายเงินออม & ระยะเวลา -->
   <div id="goalModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
     <div class="bg-[#1a1a3d] border border-amber-400/40 w-full max-w-sm rounded-3xl p-5 shadow-2xl">
       <div class="flex items-center justify-between mb-4">
@@ -577,22 +581,46 @@
       return Math.round(appData.transactions.reduce((s, tx) => s + (Number(tx.amount) || 0), 0) * 100) / 100;
     }
 
-    // คำนวณเวลาคาดการณ์: ยอดเป้าหมาย หารด้วย ยอดเงินเก็บทั้งหมด (แปลงเป็นปี/เดือน)
-    function calcActualEta(goal, total) {
-      if (total >= goal) {
-        return { text: '🏆 ถึงเส้นชัย!', title: 'บรรลุเป้าหมายแล้ว' };
-      }
-      if (total <= 0) {
-        return { text: 'รอข้อมูลออมจริง', title: 'ยังไม่มีข้อมูลยอดเงินเก็บ' };
+    // คำนวณระยะเวลาที่เหลือจากวันที่เริ่มกรอกในจุดเริ่มต้น (Stage 0)
+    function calcTimeRemaining(targetYears) {
+      const startTxs = appData.transactions
+        .filter(t => Number(t.stage) === 0 && t.date)
+        .map(t => ({ iso: String(t.date), dt: new Date(String(t.date) + 'T00:00:00') }))
+        .filter(x => !isNaN(x.dt.getTime()))
+        .sort((a, b) => a.dt - b.dt);
+
+      if (startTxs.length === 0) {
+        return {
+          text: `${targetYears} ปี (ยังไม่ระบุวันเริ่ม)`,
+          remainingMonths: targetYears * 12,
+          title: 'กรอกรายการในจุดเริ่มต้น (START) เพื่อเริ่มนับถอยหลังระยะเวลา'
+        };
       }
 
-      const estMonths = Math.ceil(goal / total);
-      if (estMonths > 600) {
-        return { text: '>50 ปี', title: `คำนวณจาก ฿${fmt(goal)} ÷ ฿${fmt(total)}` };
+      const startIso = startTxs[0].iso;
+      const startDt = startTxs[0].dt;
+      const endDt = new Date(startDt.getFullYear() + targetYears, startDt.getMonth(), startDt.getDate());
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      let diffMonths = (endDt.getFullYear() - today.getFullYear()) * 12 + (endDt.getMonth() - today.getMonth());
+      if (endDt.getDate() < today.getDate()) {
+        diffMonths -= 1;
       }
+
+      const startLabel = fmtThaiDate(startIso);
+      if (diffMonths <= 0) {
+        return {
+          text: `ครบกำหนดแล้ว (เริ่ม ${startLabel})`,
+          remainingMonths: 0,
+          title: `เริ่มเก็บ ${startLabel} • กรอบเวลา ${targetYears} ปี`
+        };
+      }
+
       return {
-        text: `~${formatMonths(estMonths)}`,
-        title: `คำนวณจาก ฿${fmt(goal)} ÷ ฿${fmt(total)} = ${estMonths} เดือน`
+        text: `${formatMonths(diffMonths)} (เริ่ม ${startLabel})`,
+        remainingMonths: diffMonths,
+        title: `เริ่มเก็บ ${startLabel} • ครบกำหนด ${fmtThaiDate(endDt.toISOString().split('T')[0])}`
       };
     }
 
@@ -608,10 +636,14 @@
       }
     }
 
-    function openGoalModal() {
+    function openGoalModal(focusField = 'goal') {
       document.getElementById('editGoalAmount').value = appData.settings.GoalAmount || 1000000;
       document.getElementById('editTargetYears').value = appData.settings.TargetYears || 8;
       openModal('goalModal');
+      setTimeout(() => {
+        const el = document.getElementById(focusField === 'years' ? 'editTargetYears' : 'editGoalAmount');
+        if (el) el.focus();
+      }, 80);
     }
 
     async function submitGoalSettings(e) {
@@ -625,7 +657,7 @@
         appData = await apiPost('updateSettings', { GoalAmount: newGoal, TargetYears: newYears });
         renderAll();
         closeModal('goalModal');
-        showToast(`อัปเดตเป้าหมายเป็น ฿${fmt(newGoal)} เรียบร้อย!`);
+        showToast(`อัปเดตเป้าหมาย ฿${fmt(newGoal)} (${newYears} ปี) เรียบร้อย!`);
       } catch (err) {
         showToast('อัปเดตไม่สำเร็จ: ' + err.message, true);
       } finally {
@@ -641,7 +673,6 @@
       const total = getTotalSaved();
       const pct = Math.min(100, (total / goal) * 100);
       const remaining = Math.max(0, goal - total);
-      const monthsTotal = targetYears * 12;
 
       const clearedCount = Math.floor(total / stageStep);
       const currentStageNum = Math.min(stageCount, clearedCount + 1);
@@ -664,12 +695,14 @@
       document.getElementById('hudProgressBar').style.width = `${pct}%`;
       document.getElementById('hudStageProgress').textContent = `ด่านที่ ${currentStageNum} / ${stageCount}`;
       document.getElementById('hudRemaining').textContent = remaining > 0 ? `฿${fmt(remaining)}` : 'สำเร็จแล้ว!';
-      document.getElementById('hudPace').textContent = remaining > 0 ? `฿${fmt(remaining / monthsTotal)}/เดือน` : '฿0.00/เดือน';
 
-      const etaInfo = calcActualEta(goal, total);
-      const etaEl = document.getElementById('hudEta');
-      etaEl.textContent = etaInfo.text;
-      etaEl.title = etaInfo.title;
+      const timeInfo = calcTimeRemaining(targetYears);
+      const timeEl = document.getElementById('hudTimeRemaining');
+      timeEl.textContent = timeInfo.text;
+      timeEl.title = timeInfo.title;
+
+      const paceMonths = Math.max(1, timeInfo.remainingMonths || (targetYears * 12));
+      document.getElementById('hudPace').textContent = remaining > 0 ? `฿${fmt(remaining / paceMonths)}/เดือน` : '฿0.00/เดือน';
 
       renderWindingMap(stageCount, stageStep, total, currentStageNum);
       renderPortfolioAndHistory(total);
