@@ -577,41 +577,22 @@
       return Math.round(appData.transactions.reduce((s, tx) => s + (Number(tx.amount) || 0), 0) * 100) / 100;
     }
 
-    // คำนวณเวลาคาดการณ์จากยอดออมเฉลี่ยจริง (เฉพาะด่าน 1 เป็นต้นไป ไม่รวมยอดตั้งต้น START)
-    function calcActualEta(remaining) {
-      if (remaining <= 0) {
+    // คำนวณเวลาคาดการณ์: ยอดเป้าหมาย หารด้วย ยอดเงินเก็บทั้งหมด (แปลงเป็นปี/เดือน)
+    function calcActualEta(goal, total) {
+      if (total >= goal) {
         return { text: '🏆 ถึงเส้นชัย!', title: 'บรรลุเป้าหมายแล้ว' };
       }
-      const questTxs = appData.transactions.filter(t => Number(t.stage) > 0 && Number(t.amount) > 0);
-      if (questTxs.length === 0) {
-        return { text: 'รอข้อมูลออมจริง', title: 'จะคำนวณอัตโนมัติเมื่อเริ่มบันทึกยอดในด่านที่ 1 เป็นต้นไป' };
+      if (total <= 0) {
+        return { text: 'รอข้อมูลออมจริง', title: 'ยังไม่มีข้อมูลยอดเงินเก็บ' };
       }
 
-      const questTotal = questTxs.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-      const validDates = questTxs
-        .map(t => new Date(String(t.date) + 'T00:00:00'))
-        .filter(d => !isNaN(d.getTime()));
-
-      let elapsedMonths = 1;
-      if (validDates.length > 0) {
-        const minDate = new Date(Math.min(...validDates.map(d => d.getTime())));
-        const now = new Date();
-        elapsedMonths = Math.max(1, (now.getFullYear() - minDate.getFullYear()) * 12 + (now.getMonth() - minDate.getMonth()) + 1);
-      }
-
-      const avgMonthly = questTotal / elapsedMonths;
-      if (avgMonthly <= 0) {
-        return { text: 'รอข้อมูลออมจริง', title: '' };
-      }
-
-      const estMonths = Math.ceil(remaining / avgMonthly);
-      const avgLabel = `฿${fmt(avgMonthly)}/ด.`;
+      const estMonths = Math.ceil(goal / total);
       if (estMonths > 600) {
-        return { text: `>50 ปี (${avgLabel})`, title: `เฉลี่ยออมจริง ${elapsedMonths} เดือน: ${avgLabel}` };
+        return { text: '>50 ปี', title: `คำนวณจาก ฿${fmt(goal)} ÷ ฿${fmt(total)}` };
       }
       return {
-        text: `~${formatMonths(estMonths)} (${avgLabel})`,
-        title: `คำนวณจากยอดออมจริง ${elapsedMonths} เดือน เฉลี่ย ${avgLabel}`
+        text: `~${formatMonths(estMonths)}`,
+        title: `คำนวณจาก ฿${fmt(goal)} ÷ ฿${fmt(total)} = ${estMonths} เดือน`
       };
     }
 
@@ -685,7 +666,7 @@
       document.getElementById('hudRemaining').textContent = remaining > 0 ? `฿${fmt(remaining)}` : 'สำเร็จแล้ว!';
       document.getElementById('hudPace').textContent = remaining > 0 ? `฿${fmt(remaining / monthsTotal)}/เดือน` : '฿0.00/เดือน';
 
-      const etaInfo = calcActualEta(remaining);
+      const etaInfo = calcActualEta(goal, total);
       const etaEl = document.getElementById('hudEta');
       etaEl.textContent = etaInfo.text;
       etaEl.title = etaInfo.title;
