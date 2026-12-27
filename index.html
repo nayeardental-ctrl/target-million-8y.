@@ -161,7 +161,7 @@
         <div class="flex items-center gap-1.5">
           <span>🏁</span>
           <span class="text-slate-400">คาดการณ์:</span>
-          <span id="hudEta" class="font-bold text-amber-200">~8 ปี</span>
+          <span id="hudEta" class="font-bold text-amber-200">รอข้อมูลออมจริง</span>
         </div>
       </div>
     </div>
@@ -368,21 +368,31 @@
         <div id="portfolioList" class="space-y-2"></div>
       </div>
 
-      <div class="bg-[#0e0e24] rounded-2xl p-4 border border-slate-700/70 space-y-3">
+      <!-- แบบจำลองเส้นชัย: กรอกตัวเลขได้ + เลื่อนแถบได้ -->
+      <div class="bg-[#0e0e24] rounded-2xl p-4 border border-slate-700/70 space-y-3.5">
         <h4 class="text-xs font-semibold text-amber-300">🚀 จำลองเส้นชัย ฿<span id="simGoalLabel">1,000,000.00</span></h4>
         <div>
-          <div class="flex justify-between text-xs mb-1">
+          <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
             <span class="text-slate-300">ออมเพิ่มต่อเดือน</span>
-            <span class="font-bold text-teal-300" id="simMonthlyLabel">฿10,000.00/เดือน</span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-teal-300 font-bold">฿</span>
+              <input type="number" id="simMonthlyInput" min="0" step="100" value="10000" inputmode="decimal" oninput="syncSimFromInput('monthly')"
+                class="w-28 px-2.5 py-1 rounded-lg bg-[#161633] border border-teal-500/50 text-right text-teal-300 font-bold text-xs focus:outline-none focus:border-teal-300">
+              <span class="text-slate-400 text-[11px]">/เดือน</span>
+            </div>
           </div>
-          <input type="range" id="simMonthly" min="1000" max="50000" step="500" value="10000" oninput="updateSimulator()" class="w-full accent-teal-400">
+          <input type="range" id="simMonthly" min="1000" max="50000" step="500" value="10000" oninput="syncSimFromSlider('monthly')" class="w-full accent-teal-400">
         </div>
         <div>
-          <div class="flex justify-between text-xs mb-1">
+          <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
             <span class="text-slate-300">ผลตอบแทนเฉลี่ยต่อปี (ทบต้น)</span>
-            <span class="font-bold text-amber-300" id="simRateLabel">4.50%/ปี</span>
+            <div class="flex items-center gap-1.5">
+              <input type="number" id="simRateInput" min="0" max="100" step="0.05" value="4.5" inputmode="decimal" oninput="syncSimFromInput('rate')"
+                class="w-20 px-2.5 py-1 rounded-lg bg-[#161633] border border-amber-500/50 text-right text-amber-300 font-bold text-xs focus:outline-none focus:border-amber-300">
+              <span class="text-slate-400 text-[11px]">%/ปี</span>
+            </div>
           </div>
-          <input type="range" id="simRate" min="0" max="12" step="0.25" value="4.5" oninput="updateSimulator()" class="w-full accent-amber-400">
+          <input type="range" id="simRate" min="0" max="12" step="0.25" value="4.5" oninput="syncSimFromSlider('rate')" class="w-full accent-amber-400">
         </div>
         <div class="grid grid-cols-2 gap-2.5 pt-1">
           <div class="bg-[#161633] rounded-xl p-3 border border-slate-700">
@@ -567,6 +577,44 @@
       return Math.round(appData.transactions.reduce((s, tx) => s + (Number(tx.amount) || 0), 0) * 100) / 100;
     }
 
+    // คำนวณเวลาคาดการณ์จากยอดออมเฉลี่ยจริง (เฉพาะด่าน 1 เป็นต้นไป ไม่รวมยอดตั้งต้น START)
+    function calcActualEta(remaining) {
+      if (remaining <= 0) {
+        return { text: '🏆 ถึงเส้นชัย!', title: 'บรรลุเป้าหมายแล้ว' };
+      }
+      const questTxs = appData.transactions.filter(t => Number(t.stage) > 0 && Number(t.amount) > 0);
+      if (questTxs.length === 0) {
+        return { text: 'รอข้อมูลออมจริง', title: 'จะคำนวณอัตโนมัติเมื่อเริ่มบันทึกยอดในด่านที่ 1 เป็นต้นไป' };
+      }
+
+      const questTotal = questTxs.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const validDates = questTxs
+        .map(t => new Date(String(t.date) + 'T00:00:00'))
+        .filter(d => !isNaN(d.getTime()));
+
+      let elapsedMonths = 1;
+      if (validDates.length > 0) {
+        const minDate = new Date(Math.min(...validDates.map(d => d.getTime())));
+        const now = new Date();
+        elapsedMonths = Math.max(1, (now.getFullYear() - minDate.getFullYear()) * 12 + (now.getMonth() - minDate.getMonth()) + 1);
+      }
+
+      const avgMonthly = questTotal / elapsedMonths;
+      if (avgMonthly <= 0) {
+        return { text: 'รอข้อมูลออมจริง', title: '' };
+      }
+
+      const estMonths = Math.ceil(remaining / avgMonthly);
+      const avgLabel = `฿${fmt(avgMonthly)}/ด.`;
+      if (estMonths > 600) {
+        return { text: `>50 ปี (${avgLabel})`, title: `เฉลี่ยออมจริง ${elapsedMonths} เดือน: ${avgLabel}` };
+      }
+      return {
+        text: `~${formatMonths(estMonths)} (${avgLabel})`,
+        title: `คำนวณจากยอดออมจริง ${elapsedMonths} เดือน เฉลี่ย ${avgLabel}`
+      };
+    }
+
     async function loadData() {
       showLoading('กำลังโหลดข้อมูลภารกิจ...');
       try {
@@ -637,8 +685,10 @@
       document.getElementById('hudRemaining').textContent = remaining > 0 ? `฿${fmt(remaining)}` : 'สำเร็จแล้ว!';
       document.getElementById('hudPace').textContent = remaining > 0 ? `฿${fmt(remaining / monthsTotal)}/เดือน` : '฿0.00/เดือน';
 
-      const estMonths = remaining > 0 ? Math.ceil(remaining / 10000) : 0;
-      document.getElementById('hudEta').textContent = remaining > 0 ? `~${formatMonths(estMonths)}` : '🏆 ถึงเส้นชัย!';
+      const etaInfo = calcActualEta(remaining);
+      const etaEl = document.getElementById('hudEta');
+      etaEl.textContent = etaInfo.text;
+      etaEl.title = etaInfo.title;
 
       renderWindingMap(stageCount, stageStep, total, currentStageNum);
       renderPortfolioAndHistory(total);
@@ -1065,11 +1115,34 @@
           }).join('');
     }
 
+    // ซิงค์แถบเลื่อน <-> ช่องกรอกตัวเลขในแบบจำลองเส้นชัย
+    function syncSimFromSlider(type) {
+      if (type === 'monthly') {
+        document.getElementById('simMonthlyInput').value = document.getElementById('simMonthly').value;
+      } else {
+        document.getElementById('simRateInput').value = document.getElementById('simRate').value;
+      }
+      updateSimulator();
+    }
+
+    function syncSimFromInput(type) {
+      if (type === 'monthly') {
+        const val = parseFloat(document.getElementById('simMonthlyInput').value);
+        if (!isNaN(val)) {
+          document.getElementById('simMonthly').value = Math.min(50000, Math.max(1000, val));
+        }
+      } else {
+        const val = parseFloat(document.getElementById('simRateInput').value);
+        if (!isNaN(val)) {
+          document.getElementById('simRate').value = Math.min(12, Math.max(0, val));
+        }
+      }
+      updateSimulator();
+    }
+
     function updateSimulator() {
-      const monthly = parseFloat(document.getElementById('simMonthly').value) || 0;
-      const rate = parseFloat(document.getElementById('simRate').value) || 0;
-      document.getElementById('simMonthlyLabel').textContent = `฿${fmt(monthly)}/เดือน`;
-      document.getElementById('simRateLabel').textContent = `${rate.toFixed(2)}%/ปี`;
+      const monthly = parseFloat(document.getElementById('simMonthlyInput').value) || 0;
+      const rate = Math.max(0, parseFloat(document.getElementById('simRateInput').value) || 0);
 
       const goal = appData.settings.GoalAmount || 1000000;
       const targetYears = appData.settings.TargetYears || 8;
@@ -1078,23 +1151,40 @@
 
       if (current >= goal) {
         document.getElementById('simNoInterest').textContent = 'ถึงแล้ว!';
+        document.getElementById('simNoInterestStatus').textContent = '🏆 บรรลุเป้าหมาย';
         document.getElementById('simWithInterest').textContent = 'ถึงแล้ว!';
+        document.getElementById('simWithInterestStatus').textContent = '🏆 บรรลุเป้าหมาย';
         return;
       }
 
-      const mNoInt = Math.ceil((goal - current) / monthly);
-      document.getElementById('simNoInterest').textContent = formatMonths(mNoInt);
-      document.getElementById('simNoInterestStatus').textContent = mNoInt <= targetMonths ? `✅ ทันเป้า ${targetYears} ปี` : `⚠️ เกินเป้า ${targetYears} ปี`;
-
-      let bal = current, mWithInt = 0;
-      const rMonth = (rate / 100) / 12;
-      while (bal < goal && mWithInt < 600) {
-        bal = bal * (1 + rMonth) + monthly;
-        mWithInt++;
+      if (monthly <= 0) {
+        document.getElementById('simNoInterest').textContent = '-';
+        document.getElementById('simNoInterestStatus').textContent = 'กรอกยอดออมต่อเดือน';
+      } else {
+        const mNoInt = Math.ceil((goal - current) / monthly);
+        document.getElementById('simNoInterest').textContent = mNoInt > 600 ? '>50 ปี' : formatMonths(mNoInt);
+        document.getElementById('simNoInterestStatus').textContent = mNoInt <= targetMonths ? `✅ ทันเป้า ${targetYears} ปี` : `⚠️ เกินเป้า ${targetYears} ปี`;
       }
-      document.getElementById('simWithInterest').textContent = formatMonths(mWithInt);
-      const diff = targetMonths - mWithInt;
-      document.getElementById('simWithInterestStatus').textContent = diff >= 0 ? `🎉 เร็วกว่าเป้า ${formatMonths(diff)}` : `ช้ากว่าเป้า ${formatMonths(-diff)}`;
+
+      if (monthly <= 0 && (rate <= 0 || current <= 0)) {
+        document.getElementById('simWithInterest').textContent = '-';
+        document.getElementById('simWithInterestStatus').textContent = 'กรอกยอดออมต่อเดือน';
+      } else {
+        let bal = current, mWithInt = 0;
+        const rMonth = (rate / 100) / 12;
+        while (bal < goal && mWithInt < 600) {
+          bal = bal * (1 + rMonth) + monthly;
+          mWithInt++;
+        }
+        if (bal < goal) {
+          document.getElementById('simWithInterest').textContent = '>50 ปี';
+          document.getElementById('simWithInterestStatus').textContent = `⚠️ เกินเป้า ${targetYears} ปี`;
+        } else {
+          document.getElementById('simWithInterest').textContent = formatMonths(mWithInt);
+          const diff = targetMonths - mWithInt;
+          document.getElementById('simWithInterestStatus').textContent = diff >= 0 ? `🎉 เร็วกว่าเป้า ${formatMonths(diff)}` : `ช้ากว่าเป้า ${formatMonths(-diff)}`;
+        }
+      }
     }
 
     function formatMonths(m) {
