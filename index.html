@@ -781,6 +781,7 @@
         const stagePct = (inStage / stageStep) * 100;
         const isCleared = inStage >= stageStep;
         const isCurrent = (i === currentStageNum && total < (stageCount * stageStep));
+        const isLocked = (i > currentStageNum);
         const isBoss = (i % 5 === 0);
         const info = STAGE_INFO[i - 1] || { name: `ด่านที่ ${i}`, icon: '📍' };
 
@@ -815,13 +816,20 @@
           </div>
         ` : '';
 
+        const clickAttr = isLocked
+          ? `onclick="showToast('🔒 ต้องพิชิตด่านที่ ${currentStageNum} ให้ครบก่อน!', true)"`
+          : `onclick="openStageModal(${i})"`;
+        const nodeStateClass = isLocked
+          ? 'opacity-55 cursor-not-allowed'
+          : 'stage-node cursor-pointer';
+
         nodesHtml += `
-          <div id="stage-node-${i}" onclick="openStageModal(${i})" style="left:${pt.xPct}%; top:${pt.yPx}px;"
-            class="stage-node absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer z-20">
+          <div id="stage-node-${i}" ${clickAttr} style="left:${pt.xPct}%; top:${pt.yPx}px;"
+            class="${nodeStateClass} absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20">
             ${avatarHtml}
             <div class="w-20 h-20 rounded-full ${circleBg} ${glowClass} flex flex-col items-center justify-center relative">
-              <span class="text-3xl drop-shadow ${!isCleared && !isCurrent && !isBoss ? 'opacity-75' : ''}">${isCleared ? '🏆' : info.icon}</span>
-              <span class="absolute -bottom-2 px-2.5 py-0.5 rounded-full bg-[#12122e] border border-slate-600 text-[12px] font-bold ${isCurrent ? 'text-amber-300 border-amber-400' : isCleared ? 'text-emerald-300 border-emerald-400' : 'text-slate-300'} shadow">
+              <span class="text-3xl drop-shadow ${isLocked ? 'opacity-60' : ''}">${isCleared ? '🏆' : isLocked ? '🔒' : info.icon}</span>
+              <span class="absolute -bottom-2 px-2.5 py-0.5 rounded-full bg-[#12122e] border border-slate-600 text-[12px] font-bold ${isCurrent ? 'text-amber-300 border-amber-400' : isCleared ? 'text-emerald-300 border-emerald-400' : 'text-slate-400'} shadow">
                 ด่าน ${i}
               </span>
             </div>
@@ -837,7 +845,7 @@
                   <div class="h-full rounded-full bg-gradient-to-r ${barGradient} transition-all duration-500" style="width:${stagePct}%"></div>
                 </div>
                 <div class="text-[11px] text-right mt-0.5 font-semibold ${isCleared ? 'text-emerald-400' : 'text-slate-400'}">
-                  ${isCleared ? '✓ ผ่านด่านแล้ว (100%)' : `${stagePct.toFixed(2)}%`}
+                  ${isCleared ? '✓ ผ่านด่านแล้ว (100%)' : isLocked ? '🔒 ยังไม่ปลดล็อก' : `${stagePct.toFixed(2)}%`}
                 </div>
               </div>
             </div>
@@ -856,8 +864,15 @@
 
     function openStageModal(stageNum) {
       const goal = appData.settings.GoalAmount || 1000000;
-      const stageStep = goal / (appData.settings.StageCount || 20);
+      const stageCount = appData.settings.StageCount || 20;
+      const stageStep = goal / stageCount;
       const total = getTotalSaved();
+      const currentStageNum = Math.min(stageCount, Math.floor(total / stageStep) + 1);
+
+      if (stageNum > currentStageNum) {
+        showToast(`🔒 ต้องพิชิตด่านที่ ${currentStageNum} ให้ครบก่อน!`, true);
+        return;
+      }
 
       document.getElementById('txStage').value = stageNum;
       cancelEditTx();
@@ -895,11 +910,33 @@
       `).join('');
       if (appData.categories.length > 0) selectTxCategory(appData.categories[0].id);
 
+      // คำนวณยอดยกมาจากด่านก่อนหน้า (รวมจุดเริ่มต้น START)
+      let carryOver = 0;
+      if (stageNum > 0) {
+        const minAmt = (stageNum - 1) * stageStep;
+        const prevSum = appData.transactions
+          .filter(t => Number(t.stage) < stageNum)
+          .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        carryOver = Math.max(0, Math.round((prevSum - minAmt) * 100) / 100);
+      }
+
+      const carryOverHtml = carryOver > 0 ? `
+        <div class="flex items-center justify-between py-2.5 px-1.5 bg-sky-500/10 rounded-lg mb-1">
+          <div class="min-w-0 pr-2">
+            <div class="text-xs font-semibold text-sky-300 truncate">🔄 ยอดยกมาจากด่านก่อนหน้า</div>
+            <div class="text-[11px] text-slate-400 truncate">ยอดสะสมส่วนเกินที่ไหลมารวมในด่านนี้</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs font-bold text-sky-300">+฿${fmt(carryOver)}</span>
+          </div>
+        </div>
+      ` : '';
+
       const stageTxs = appData.transactions.filter(t => t.stage === stageNum).reverse();
-      document.getElementById('modalHistoryCount').textContent = `${stageTxs.length} รายการ`;
-      document.getElementById('modalStageHistory').innerHTML = stageTxs.length === 0
+      document.getElementById('modalHistoryCount').textContent = `${stageTxs.length} รายการ${carryOver > 0 ? ' + ยอดยกมา' : ''}`;
+      document.getElementById('modalStageHistory').innerHTML = (stageTxs.length === 0 && carryOver <= 0)
         ? '<p class="text-xs text-slate-400 text-center py-3">ยังไม่มีรายการที่บันทึกในจุดนี้</p>'
-        : stageTxs.map(tx => `
+        : carryOverHtml + stageTxs.map(tx => `
             <div class="flex items-center justify-between py-2.5 px-1">
               <div class="min-w-0 pr-2">
                 <div class="text-xs font-semibold text-white truncate">${tx.categoryName}</div>
